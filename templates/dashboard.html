@@ -1,161 +1,707 @@
 <!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Monitoring Sensor Ultrasonik</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-</head>
-<body class="bg-gray-100 min-h-screen">
-    <div class="container mx-auto px-4 py-8">
-        <h1 class="text-3xl font-bold text-gray-800 mb-8">Dashboard Monitoring Sensor Ultrasonik</h1>
-        
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-            <div class="bg-white rounded-lg shadow p-6">
-                <div class="text-sm text-gray-600 mb-2">Jarak Real-time</div>
-                <div class="text-3xl font-bold text-blue-600" id="realtimeDistance">-- cm</div>
-                <div class="text-xs text-gray-500 mt-2" id="realtimeTimestamp">Menunggu data...</div>
+<html lang="id" class="antialiased">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Dashboard Vibration Alert</title>
+
+        <script>
+        tailwind = {
+        config: {
+            darkMode: 'class'
+        }
+        }
+        </script>
+
+        <!-- Tailwind (CDN) -->
+        <script src="https://cdn.tailwindcss.com"></script>
+
+        <!-- Chart.js -->
+        <script
+            src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+        <style>
+        /* Animations */
+        .vibration-small {
+            animation: pulseSmall 0.8s infinite ease-in-out;
+        }
+        .vibration-medium {
+            animation: pulseMedium 0.45s infinite ease-in-out;
+        }
+        .vibration-big {
+            animation: shakeBig 0.12s infinite linear, glowBig 1s infinite alternate;
+        }
+
+        @keyframes pulseSmall {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+            100% { transform: scale(1); }
+        }
+        @keyframes pulseMedium {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+            100% { transform: scale(1); }
+        }
+        @keyframes shakeBig {
+            0% { transform: translateX(0); }
+            25% { transform: translateX(4px); }
+            50% { transform: translateX(-4px); }
+            75% { transform: translateX(4px); }
+            100% { transform: translateX(0); }
+        }
+        @keyframes glowBig {
+            0% { box-shadow: 0 0 6px rgba(255,0,0,0.6); }
+            100% { box-shadow: 0 0 20px rgba(255,0,0,0.95); }
+        }
+
+        /* Big alert popup */
+        #alertPopupLarge {
+            position: fixed;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 60;
+            background: rgba(255,0,0,0.78);
+            color: white;
+            text-align: center;
+            padding: 2rem;
+        }
+
+        /* Lockdown overlay styling */
+        #lockdownOverlay {
+            position: fixed;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 80;
+            background: rgba(0,0,0,0.85);
+            color: white;
+            text-align: center;
+            padding: 2rem;
+        }
+
+        /* small helper for mobile canvas height */
+        .chart-wrap { height: 260px; }
+        @media (min-width: 768px) {
+            .chart-wrap { height: 360px; }
+        }
+        .dark .bg-white {
+  background-color: rgb(39, 51, 69) !important; /* gray-800 */
+}
+
+.dark .text-gray-800,
+.dark .text-gray-900 {
+  color: rgb(243 244 246) !important; /* gray-100 */
+}
+
+.dark .border {
+  border-color: rgb(55 65 81) !important; /* gray-700 */
+}
+.dark,
+.dark body {
+  background-color: rgb(31 41 55) !important; /* gray-800 */
+}
+/* Legend levels override for dark mode */
+.dark .bg-gray-50 {
+  background-color: rgb(55 65 81) !important; /* gray-700 */
+  color: rgb(243 244 246) !important;         /* gray-100 */
+}
+
+.dark .bg-yellow-50 {
+  background-color: rgb(113 63 18) !important; /* amber-800 */
+  color: rgb(254 243 199) !important;          /* amber-100 */
+}
+
+.dark .bg-orange-50 {
+  background-color: rgb(124 45 18) !important; /* orange-800 */
+  color: rgb(255 237 213) !important;          /* orange-100 */
+}
+
+.dark .bg-red-50 {
+  background-color: rgb(127 29 29) !important; /* red-800 */
+  color: rgb(254 226 226) !important;          /* red-100 */
+}
+/* Button & select control override for dark mode */
+.dark button,
+.dark select {
+  color: rgb(243 244 246) !important; /* gray-100 */
+}
+
+/* Refresh button */
+.dark #refreshBtn {
+  background-color: rgb(55 65 81) !important; /* gray-700 */
+  border-color: rgb(75 85 99) !important;     /* gray-600 */
+}
+
+/* Hover state biar terasa hidup */
+.dark #refreshBtn:hover {
+  background-color: rgb(75 85 99) !important; /* gray-600 */
+}
+
+/* Select background consistency */
+.dark #periodSelect {
+  background-color: rgb(55 65 81) !important; /* gray-700 */
+  border-color: rgb(75 85 99) !important;
+}
+
+
+
+    </style>
+    </head>
+    <body
+        class="bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-100 transition-colors">
+
+        <div class="min-h-screen max-w-6xl mx-auto p-4 md:p-6">
+            <!-- Header -->
+            <div class="flex items-center justify-between gap-3 mb-4">
+                <div>
+                    <h1
+                        class="text-2xl md:text-3xl font-semibold">VibeAlert</h1>
+                    <p class="text-sm text-gray-600 dark:text-gray-300">Sensor:
+                        SW-420 | Raspberry Pi → Flask API</p>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button id="lockdownBtn" title="Emergency Lockdown"
+                        class="px-3 py-2 rounded bg-red-600 text-white shadow hover:opacity-90">🚨</button>
+
+                    <div
+                        class="flex items-center gap-2 bg-white dark:bg-gray-800 border rounded px-2 py-1 shadow">
+                        <button id="soundToggle"
+                            class="text-sm px-2 py-1 rounded"
+                            title="Enable/Disable Alarm">🔊</button>
+                        <button id="darkToggle"
+                            class="text-sm px-2 py-1 rounded bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-800"
+                            aria-pressed="false">🌙</button>
+                    </div>
+                </div>
             </div>
-            
-            <div class="bg-white rounded-lg shadow p-6">
-                <div class="text-sm text-gray-600 mb-2">Rata-rata</div>
-                <div class="text-3xl font-bold text-green-600" id="avgDistance">-- cm</div>
+
+            <!-- Main layout -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+                <!-- Left column: realtime card + threshold + status -->
+                <div class="space-y-4 md:col-span-1">
+                    <div id="realtimeCard"
+                        class="bg-white dark:bg-gray-800 rounded-lg shadow p-4 flex flex-col gap-2">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <div
+                                    class="text-sm text-gray-900 dark:text-white">Getaran
+                                    Real-time</div>
+                                <div id="realtimeTimestamp"
+                                    class="text-xs text-gray-400 dark:text-gray-500">Menunggu
+                                    data...</div>
+                            </div>
+                            <div class="text-right">
+                                <div id="realtimeVibration"
+                                    class="text-4xl md:text-5xl font-bold text-blue-600 dark:text-blue-400">--</div>
+                                <div
+                                    class="text-xs text-gray-500 dark:text-gray-400">level</div>
+                            </div>
+                        </div>
+
+                        <div class="pt-2">
+                            <div class="flex items-center gap-2">
+                                <div
+                                    class="text-sm text-gray-500 dark:text-gray-300">Ambang
+                                    (Threshold)</div>
+                                <button id="editThreshold"
+                                    class="ml-auto text-sm text-blue-600 dark:text-blue-300 underline">Ubah</button>
+                            </div>
+                            <div class="mt-2 flex items-center gap-3">
+                                <div id="thresholdValue"
+                                    class="text-2xl font-semibold text-red-600 dark:text-red-400">100</div>
+                                <div
+                                    class="text-sm text-gray-500 dark:text-gray-400">>=
+                                    untuk peringatan besar</div>
+                            </div>
+                        </div>
+
+                        <div class="pt-3 border-t mt-3 pt-3">
+                            <div class="flex items-center gap-3">
+                                <div id="connectionStatus"
+                                    class="w-3 h-3 rounded-full bg-gray-400"></div>
+                                <div id="connectionText"
+                                    class="text-sm text-gray-600 dark:text-gray-300">Menunggu
+                                    koneksi...</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- small info / legend -->
+                    <div
+                        class="bg-white dark:bg-gray-800 rounded-lg shadow p-4 text-sm">
+                        <div class="font-medium mb-2">Legend</div>
+                        <div class="grid grid-cols-3 gap-2 text-xs">
+                            <div
+                                class="p-2 rounded bg-gray-50 dark:bg-gray-700">0
+                                — Tenang</div>
+                            <div
+                                class="p-2 rounded bg-yellow-50 dark:bg-yellow-900">20
+                                — Kecil</div>
+                            <div
+                                class="p-2 rounded bg-orange-50 dark:bg-orange-900">60
+                                — Sedang</div>
+                            <div
+                                class="p-2 rounded bg-red-50 dark:bg-red-900">100
+                                — Besar (Alarm)</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Middle: Chart -->
+                <div
+                    class="md:col-span-2 bg-white dark:bg-gray-800 rounded-lg shadow p-4">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-lg font-semibold">Grafik Tren
+                            Getaran</h2>
+                        <div class="flex items-center gap-2">
+                            <select id="periodSelect"
+                                class="rounded border px-2 py-1 bg-white dark:bg-gray-700 text-sm">
+                                <option value="1h">1 Jam</option>
+                                <option value="24h" selected>24 Jam</option>
+                                <option value="7d">7 Hari</option>
+                            </select>
+                            <button id="refreshBtn"
+                                class="text-sm px-3 py-1 bg-gray-100 dark:bg-gray-700 rounded">Refresh</button>
+                        </div>
+                    </div>
+                    <div class="chart-wrap">
+                        <canvas id="vibrationChart"></canvas>
+                    </div>
+                </div>
             </div>
-            
-            <div class="bg-white rounded-lg shadow p-6">
-                <div class="text-sm text-gray-600 mb-2">Minimum</div>
-                <div class="text-3xl font-bold text-yellow-600" id="minDistance">-- cm</div>
-            </div>
-            
-            <div class="bg-white rounded-lg shadow p-6">
-                <div class="text-sm text-gray-600 mb-2">Maximum</div>
-                <div class="text-3xl font-bold text-red-600" id="maxDistance">-- cm</div>
+
+            <!-- Alert log -->
+            <div class="mt-4 bg-white dark:bg-gray-800 rounded-lg shadow p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="font-semibold">Log Peringatan</h3>
+                    <button id="clearLog"
+                        class="text-sm text-gray-500 dark:text-gray-300">Bersihkan</button>
+                </div>
+                <div id="alertLog"
+                    class="space-y-2 text-sm text-gray-700 dark:text-gray-300">
+                    <div class="italic text-gray-400">Belum ada
+                        peringatan...</div>
+                </div>
             </div>
         </div>
 
-        <div class="bg-white rounded-lg shadow p-6 mb-8">
-            <div class="flex justify-between items-center mb-4">
-                <h2 class="text-xl font-semibold text-gray-800">Grafik Historis</h2>
-                <select id="periodSelect" class="border border-gray-300 rounded px-3 py-1">
-                    <option value="1h">1 Jam</option>
-                    <option value="24h" selected>24 Jam</option>
-                    <option value="7d">7 Hari</option>
-                </select>
-            </div>
-            <canvas id="historyChart"></canvas>
-        </div>
-
-        <div class="bg-white rounded-lg shadow p-6">
-            <h2 class="text-xl font-semibold text-gray-800 mb-4">Status Koneksi</h2>
-            <div class="flex items-center">
-                <div id="connectionStatus" class="w-3 h-3 rounded-full bg-green-500 mr-2"></div>
-                <span id="connectionText">Aktif</span>
+        <!-- BIG ALERT POPUP -->
+        <div id="alertPopupLarge" class="hidden flex-col">
+            <div class="max-w-2xl mx-auto p-6">
+                <div class="text-3xl md:text-5xl font-bold mb-2">⚠️ GETARAN
+                    BESAR TERDETEKSI ⚠️</div>
+                <div id="alertPopupValue"
+                    class="text-lg md:text-2xl mb-4">Nilai: --</div>
+                <div class="flex items-center justify-center gap-3">
+                    <button id="dismissAlertBtn"
+                        class="px-4 py-2 rounded bg-white text-red-600 font-semibold">Tutup
+                        Peringatan</button>
+                    <button id="lockdownFromAlertBtn"
+                        class="px-4 py-2 rounded bg-red-600 text-white font-semibold">Emergency
+                        Lockdown</button>
+                </div>
             </div>
         </div>
-    </div>
 
-    <script>
-        let historyChart = null;
+        <!-- LOCKDOWN OVERLAY -->
+        <div id="lockdownOverlay" class="hidden flex-col">
+            <div class="max-w-xl mx-auto p-6">
+                <h1 class="text-4xl font-bold mb-4">EMERGENCY LOCKDOWN</h1>
+                <p class="mb-6">Sistem dikunci untuk keselamatan. Tekan buka
+                    kunci untuk kembali normal.</p>
+                <div class="flex gap-3 justify-center">
+                    <button id="unlockLockdownBtn"
+                        class="px-4 py-2 rounded bg-green-600 text-white">Buka
+                        Kunci</button>
+                </div>
+            </div>
+        </div>
 
-        async function loadRealtimeData() {
-            try {
-                const response = await fetch('/api/realtime');
-                const data = await response.json();
-                
-                if (data.distance !== null) {
-                    document.getElementById('realtimeDistance').textContent = data.distance.toFixed(2) + ' cm';
-                    const timestamp = new Date(data.timestamp).toLocaleString('id-ID');
-                    document.getElementById('realtimeTimestamp').textContent = timestamp;
-                    document.getElementById('connectionStatus').className = 'w-3 h-3 rounded-full bg-green-500 mr-2';
-                    document.getElementById('connectionText').textContent = 'Aktif';
-                }
-            } catch (error) {
-                console.error('Error loading realtime data:', error);
-                document.getElementById('connectionStatus').className = 'w-3 h-3 rounded-full bg-red-500 mr-2';
-                document.getElementById('connectionText').textContent = 'Error';
+        <script>
+            let audioUnlocked = false;
+            document.addEventListener('click', () => {
+    if (!audioUnlocked) {
+        try {
+            initAudio();
+            audioCtx.resume();
+            audioUnlocked = true;
+            console.log('🔓 Audio unlocked by user interaction');
+        } catch (e) {
+            console.warn('Audio unlock failed', e);
+        }
+    }
+}, { once: true });
+
+/* ========================
+   Config & State
+   ======================== */
+const REALTIME_URL = '/api/vibration/realtime';
+const HISTORY_URL = '/api/vibration/history';
+let chart = null;
+let alarmEnabled = true;            // apakah suara alarm boleh berbunyi
+let alarmPlaying = false;
+let threshold = 100;                // default threshold (sesuaikan)
+document.getElementById('thresholdValue').textContent = threshold;
+
+/* ========================
+   Dark mode toggle (icon switches)
+   ======================== */
+const darkToggle = document.getElementById('darkToggle');
+function updateDarkIcon() {
+    const root = document.documentElement;
+    const isDark = root.classList.contains('dark');
+    darkToggle.textContent = isDark ? '☀️' : '🌙';
+    darkToggle.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+}
+darkToggle.addEventListener('click', () => {
+    document.documentElement.classList.toggle('dark');
+    updateDarkIcon();
+});
+updateDarkIcon();
+
+/* ========================
+   WebAudio Siren (no external file)
+   ======================== */
+let audioCtx = null;
+let osc = null;
+let gainNode = null;
+let sirenInterval = null;
+
+function initAudio() {
+    if (audioCtx) return;
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    gainNode = audioCtx.createGain();
+    gainNode.gain.value = 0;
+    gainNode.connect(audioCtx.destination);
+
+    // create oscillator but don't start modulation until play
+    osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = 440;
+    osc.connect(gainNode);
+    osc.start();
+}
+
+function playAlarm() {
+    if (!alarmEnabled) return;
+    initAudio();
+    if (alarmPlaying) return;
+    alarmPlaying = true;
+
+    // ramp gain up
+    gainNode.gain.cancelScheduledValues(audioCtx.currentTime);
+    gainNode.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.3, audioCtx.currentTime + 0.1);
+
+    // siren: modulate frequency in interval
+    let phaseUp = true;
+    sirenInterval = setInterval(() => {
+        if (!osc) return;
+        osc.frequency.cancelScheduledValues(audioCtx.currentTime);
+        if (phaseUp) {
+            osc.frequency.setValueAtTime(700, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(1000, audioCtx.currentTime + 0.25);
+        } else {
+            osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(700, audioCtx.currentTime + 0.25);
+        }
+        phaseUp = !phaseUp;
+    }, 250);
+}
+
+function stopAlarm() {
+    if (!alarmPlaying) return;
+    alarmPlaying = false;
+    clearInterval(sirenInterval);
+    if (gainNode && audioCtx) {
+        gainNode.gain.cancelScheduledValues(audioCtx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.05);
+    }
+}
+
+/* Toggle sound button (user controls whether alarm can play) */
+const soundToggle = document.getElementById('soundToggle');
+soundToggle.addEventListener('click', () => {
+    // first click may require user interaction resume audio context
+    if (!audioCtx) {
+        try { initAudio(); audioCtx.resume(); } catch(e) {}
+    }
+
+    alarmEnabled = !alarmEnabled;
+    soundToggle.textContent = alarmEnabled ? '🔊' : '🔈';
+    if (!alarmEnabled) stopAlarm();
+});
+
+/* ========================
+   Emergency Lockdown
+   ======================== */
+const lockdownBtn = document.getElementById('lockdownBtn');
+const lockdownOverlay = document.getElementById('lockdownOverlay');
+const unlockLockdownBtn = document.getElementById('unlockLockdownBtn');
+
+lockdownBtn.addEventListener('click', () => {
+    lockdownOverlay.style.display = 'flex';
+});
+unlockLockdownBtn.addEventListener('click', () => {
+    lockdownOverlay.style.display = 'none';
+});
+
+/* Also support lockdown from big alert */
+document.getElementById('lockdownFromAlertBtn').addEventListener('click', () => {
+    lockdownOverlay.style.display = 'flex';
+});
+
+/* ========================
+   Big Alert popup controls
+   ======================== */
+const alertPopupLarge = document.getElementById('alertPopupLarge');
+const dismissAlertBtn = document.getElementById('dismissAlertBtn');
+dismissAlertBtn.addEventListener('click', () => {
+    hideBigAlert();
+});
+
+function showBigAlert(value) {
+    document.getElementById('alertPopupValue').textContent = `Nilai: ${value}`;
+    alertPopupLarge.style.display = 'flex';
+    // play persistent alarm
+    playAlarm();
+}
+
+function hideBigAlert() {
+    alertPopupLarge.style.display = 'none';
+    stopAlarm();
+}
+
+/* ========================
+   Alert Log
+   ======================== */
+const alertLog = document.getElementById('alertLog');
+const clearLogBtn = document.getElementById('clearLog');
+clearLogBtn.addEventListener('click', () => {
+    alertLog.innerHTML = "<div class='italic text-gray-400 dark:text-gray-500'>Belum ada peringatan...</div>";
+});
+
+function addAlertLog(text) {
+    // remove placeholder
+    if (alertLog.firstElementChild && alertLog.firstElementChild.classList.contains('italic')) {
+        alertLog.innerHTML = '';
+    }
+    const d = document.createElement('div');
+    d.className = 'p-3 rounded border border-red-200 dark:border-red-700 bg-red-50 dark:bg-red-900';
+    d.textContent = `${new Date().toLocaleString('id-ID')} - ${text}`;
+    alertLog.prepend(d);
+}
+
+/* ========================
+   Connection status indicator
+   ======================== */
+function setConnection(ok) {
+    const status = document.getElementById('connectionStatus');
+    const text = document.getElementById('connectionText');
+    if (ok) {
+        status.className = 'w-3 h-3 rounded-full bg-green-500';
+        text.textContent = 'Terhubung';
+    } else {
+        status.className = 'w-3 h-3 rounded-full bg-red-500';
+        text.textContent = 'Terputus';
+    }
+}
+
+/* ========================
+   Threshold editing
+   ======================== */
+document.getElementById('editThreshold').addEventListener('click', () => {
+    const v = prompt('Masukkan ambang untuk peringatan besar (angka):', threshold);
+    if (v !== null) {
+        const n = Number(v);
+        if (!isNaN(n)) {
+            threshold = n;
+            document.getElementById('thresholdValue').textContent = threshold;
+        } else {
+            alert('Masukkan angka yang valid.');
+        }
+    }
+});
+
+/* ========================
+   Chart (Chart.js)
+   ======================== */
+const ctx = document.getElementById('vibrationChart').getContext('2d');
+
+// Buffer realtime (max 300 detik = 5 menit)
+let rtLabels = [];
+let rtValues = [];
+
+chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: rtLabels,
+        datasets: [{
+            label: 'Realtime Vibration',
+            data: rtValues,
+            borderWidth: 2,
+            tension: 0.1,
+            pointRadius: 0,
+            borderColor: '#3b82f6',
+            backgroundColor: 'rgba(59,130,246,0.08)',
+            fill: true,
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: {
+            duration: 150
+        },
+        scales: {
+            y: {
+                beginAtZero: true,
+                suggestedMax: 120
+            },
+            x: {
+                ticks: { display: false }
             }
+        },
+        plugins: {
+            legend: { display: false }
+        }
+    }
+});
+
+/* ========================
+   PUSH DATA INTO SEISMOGRAPH
+   ======================== */
+function updateSeismograph(value) {
+    const t = new Date().toLocaleTimeString('id-ID');
+
+    rtLabels.push(t);
+    rtValues.push(value);
+
+    // Keep only last 300 points
+    if (rtLabels.length > 300) {
+        rtLabels.shift();
+        rtValues.shift();
+    }
+
+    chart.update();
+}
+/* ========================
+   Fetch history and build chart
+   ======================== */
+async function loadHistory() {
+    try {
+        const period = document.getElementById('periodSelect').value;
+        const res = await fetch(`${HISTORY_URL}?period=${period}`);
+        const json = await res.json();
+
+        // Support both shapes: array of {time, vibration} or {history: [...]}
+        const data = Array.isArray(json) ? json : (json.history ?? (json.data ?? []));
+
+        if (!Array.isArray(data)) {
+            console.warn('History data format unexpected', json);
+            return;
         }
 
-        async function loadStatistics() {
-            try {
-                const period = document.getElementById('periodSelect').value;
-                const response = await fetch(`/api/statistics?period=${period}`);
-                const data = await response.json();
-                
-                console.log('Statistics data:', data);
-                
-                if (data.statistics.avg_distance !== null) {
-                    document.getElementById('avgDistance').textContent = parseFloat(data.statistics.avg_distance).toFixed(2) + ' cm';
-                    document.getElementById('minDistance').textContent = parseFloat(data.statistics.min_distance).toFixed(2) + ' cm';
-                    document.getElementById('maxDistance').textContent = parseFloat(data.statistics.max_distance).toFixed(2) + ' cm';
-                }
-                
-                updateChart(data.history);
-            } catch (error) {
-                console.error('Error loading statistics:', error);
+        // transform: prefer fields "time" & "vibration" or "time_bucket" & "avg_value"/"avg_distance"
+        const labels = data.map(e => {
+            if (e.time) return new Date(e.time).toLocaleString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            if (e.time_bucket) return new Date(e.time_bucket).toLocaleString('id-ID', { hour: '2-digit', minute: '2-digit' });
+            return '';
+        });
+        const values = data.map(e => {
+            if (e.vibration !== undefined) return Number(e.vibration);
+            if (e.avg_value !== undefined) return Number(e.avg_value);
+            if (e.avg_distance !== undefined) return Number(e.avg_distance);
+            if (e.avg !== undefined) return Number(e.avg);
+            return 0;
+        });
+
+        chart.data.labels = labels;
+        chart.data.datasets[0].data = values;
+        chart.update();
+
+    } catch(err) {
+        console.error('History fetch error:', err);
+    }
+}
+
+
+/* ========================
+   Realtime polling & UI update
+   ======================== */
+async function loadRealtime() {
+    try {
+        const res = await fetch(REALTIME_URL);
+        if (!res.ok) throw new Error('Realtime HTTP error');
+        const data = await res.json();
+
+        // Accept both "vibration" or "distance" keys for compatibility
+        const value = Number((data.vibration ?? data.distance) ?? 0);
+        const ts = data.timestamp ? new Date(data.timestamp) : new Date();
+
+        // update timestamp
+        document.getElementById('realtimeTimestamp').textContent = ts.toLocaleString('id-ID');
+
+        // update numeric
+        const node = document.getElementById('realtimeVibration');
+        node.textContent = value;
+
+        // remove all vib classes
+        node.classList.remove('vibration-small','vibration-medium','vibration-big');
+
+        // set animation + popup + alarm + log
+        if (value >= threshold) {
+            node.classList.add('vibration-big');
+            // show big alert
+            showBigAlert(value);
+            addAlertLog(`Getaran besar terdeteksi (${value})`);
+        } else {
+            // if big alert visible, keep it until dismissed by user; do not auto-hide here to respect user action
+            // but stop alarm sound if no longer above threshold
+            if (!alertPopupLarge.style.display || alertPopupLarge.style.display === 'none') {
+                stopAlarm();
             }
+            if (value >= 60) node.classList.add('vibration-medium');
+            else if (value >= 20) node.classList.add('vibration-small');
         }
 
-        function updateChart(history) {
-            const labels = history.map(h => {
-                const date = new Date(h.time_bucket);
-                return date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-            });
-            const distances = history.map(h => parseFloat(h.avg_distance));
+        // update seismograph always
+        updateSeismograph(value);
 
-            if (historyChart) {
-                historyChart.destroy();
-            }
+        // connection indicator
+        setConnection(true);
 
-            const ctx = document.getElementById('historyChart').getContext('2d');
-            historyChart = new Chart(ctx, {
-                type: 'line',
-                data: {
-                    labels: labels,
-                    datasets: [{
-                        label: 'Jarak (cm)',
-                        data: distances,
-                        borderColor: 'rgb(59, 130, 246)',
-                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                        tension: 0.4,
-                        fill: true
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    plugins: {
-                        legend: {
-                            display: true,
-                            position: 'top'
-                        }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            title: {
-                                display: true,
-                                text: 'Jarak (cm)'
-                            }
-                        },
-                        x: {
-                            title: {
-                                display: true,
-                                text: 'Waktu'
-                            }
-                        }
-                    }
-                }
-            });
-        }
+    } catch (err) {
+        console.warn('Realtime error', err);
+        setConnection(false);
+    }
+}
 
-        document.getElementById('periodSelect').addEventListener('change', loadStatistics);
+/* ========================
+   Intervals
+   ======================== */
+document.getElementById('periodSelect').addEventListener('change', loadHistory);
+document.getElementById('refreshBtn').addEventListener('click', loadHistory);
 
-        setInterval(loadRealtimeData, 1000);
+setInterval(loadRealtime, 1000);   // 1s polling realtime
+setInterval(loadHistory, 30000);   // refresh chart every 30s
 
-        loadRealtimeData();
-        loadStatistics();
-        setInterval(loadStatistics, 30000);
-    </script>
-</body>
+// initial loads
+loadHistory();
+loadRealtime();
+
+/* ========================
+   Dismiss alert when user clicks anywhere or explicit button
+   ======================== */
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') hideBigAlert();
+});
+
+</script>
+    </body>
 </html>
